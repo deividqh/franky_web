@@ -18,6 +18,8 @@ indice_web/
 │   ├── terminal/
 │   │   ├── __init__.py
 │   │   ├── prep_menu.py
+│   │   ├── formulario_terminal.py
+│   │   ├── validacion_datos.py
 │   │   └── web_terminal.py
 │   └── css/
 │       └── styles.css
@@ -39,7 +41,10 @@ indice_web/
 | Ruta | Responsabilidad | ¿Se cambia para otro proyecto? |
 |---|---|---:|
 | `xindex_web/xindex/` | Motor original de XindeX. | No |
-| `xindex_web/terminal/` | Lectura del menú, preguntas al usuario y adaptación web. | No |
+| `xindex_web/terminal/prep_menu.py` | Lectura y conversión del menú externo. | No |
+| `xindex_web/terminal/web_terminal.py` | Coordinación entre XindeX, la salida y los formularios. | No |
+| `xindex_web/terminal/formulario_terminal.py` | Panel inferior genérico, campos, errores y cancelación. | No |
+| `xindex_web/terminal/validacion_datos.py` | Conversión y validación genérica de los datos del formulario. | No |
 | `xindex_web/css/` | Apariencia de la terminal. | Opcional |
 | `by_user/Franky.py` | Modelo utilizado en la demostración actual. | Sí |
 | `by_user/acciones_by_user.py` | Acciones, validaciones y flujos del proyecto actual. | Sí |
@@ -58,6 +63,8 @@ web_app.py
     ↓
 crear_objeto() de by_user/acciones_by_user.py
     ↓
+configurar_acciones() comparte el objeto y la terminal
+    ↓
 lectura de by_user/menu.txt
     ↓
 prep_menu.py convierte el texto en una estructura Python
@@ -66,7 +73,11 @@ prep_menu.py crea los menús mediante XindeX.addX()
     ↓
 web_terminal.py recibe los comandos del usuario
     ↓
-AccionesByUser ejecuta el método indicado en menu.txt
+acciones_by_user.py ejecuta la función indicada en menu.txt
+    ↓
+si necesita datos, formulario_terminal.py muestra todos los campos
+    ↓
+validacion_datos.py convierte y valida todos los valores
     ↓
 el modelo consulta o modifica sus datos
 ```
@@ -81,11 +92,15 @@ Desde la raíz del proyecto:
 python servidor_local.py
 ```
 
+Este servidor desactiva la caché de los archivos locales para que PyScript no mezcle versiones diferentes durante el desarrollo.
+
 También se puede usar:
 
 ```powershell
 python -m http.server 8000
 ```
+
+Si se utiliza el servidor genérico después de modificar Python, puede ser necesario recargar con `Ctrl+F5`.
 
 Después abre:
 
@@ -123,7 +138,7 @@ Reglas importantes:
 
 - Cada nivel utiliza exactamente cuatro espacios.
 - No se necesitan guiones.
-- `►` separa el título visible del nombre del método.
+- `►` separa el título visible del nombre de la función.
 - Un elemento puede tener acción y submenús simultáneamente.
 - Si no se escribe una acción, XindeX recibe `None`.
 - `► None`, `► ""` y la ausencia de `►` son equivalentes.
@@ -138,9 +153,9 @@ Administración
     Otra opción ► None
 ```
 
-## Relación entre el menú y `AccionesByUser`
+## Relación entre el menú y `acciones_by_user.py`
 
-El nombre situado después de `►` debe coincidir con un método público de `AccionesByUser`.
+El nombre situado después de `►` debe coincidir con una función del módulo `acciones_by_user.py`.
 
 ```text
 Ver resumen ► ver_resumen
@@ -149,13 +164,13 @@ Ver resumen ► ver_resumen
 Debe encontrar un método llamado:
 
 ```python
-def ver_resumen(self):
+def ver_resumen():
     ...
 ```
 
-XindeX recibe ese método directamente. Por eso el comando `?` muestra `ver_resumen` y no `<lambda>`.
+XindeX recibe esa función directamente. Por eso el comando `?` muestra `ver_resumen` y no `<lambda>`.
 
-Si el método no existe, la opción se conserva en el menú, pero su acción queda a `None`.
+Si la función no existe, la opción se conserva en el menú, pero su acción queda a `None`.
 
 ## Ejemplo completo con otra clase
 
@@ -203,10 +218,11 @@ por:
 
 ### 2. Preparar `acciones_by_user.py`
 
-El módulo debe proporcionar siempre dos puntos de entrada:
+El módulo debe proporcionar dos puntos de entrada y las funciones del menú:
 
 - `crear_objeto()`: crea el modelo actual.
-- `AccionesByUser`: ofrece los métodos escritos en `menu.txt`.
+- `configurar_acciones()`: guarda el objeto y la terminal al iniciar la aplicación.
+- Funciones como `listar_tareas()`: coinciden con los nombres escritos en `menu.txt`.
 
 Ejemplo básico:
 
@@ -218,98 +234,124 @@ def crear_objeto():
     return ListaTareas()
 
 
-class AccionesByUser:
-    def __init__(self, objeto, terminal):
-        self.objeto = objeto
-        self.terminal = terminal
+_objeto = None
+_terminal = None
 
-    def listar_tareas(self):
-        tareas = self.objeto.listar()
-        if not tareas:
-            print("No hay tareas.")
-            return
 
-        for indice, tarea in enumerate(tareas):
-            print(f"{indice}: {tarea}")
+def configurar_acciones(objeto, terminal_web):
+    global _objeto, _terminal
+    _objeto = objeto
+    _terminal = terminal_web
+
+
+def listar_tareas():
+    tareas = _objeto.listar()
+    if not tareas:
+        print("No hay tareas.")
+        return
+
+    for indice, tarea in enumerate(tareas):
+        print(f"{indice}: {tarea}")
 ```
 
 `listar_tareas()` es una acción directa: XindeX la ejecuta y la terminal captura sus `print()`.
 
+`web_app.py` ya llama a `configurar_acciones()` durante el arranque. Las variables `_objeto` y `_terminal` son internas del módulo: las funciones del usuario las utilizan, pero no es necesario modificar el motor web.
+
 ### 3. Acción que pide un dato
 
-Para añadir una tarea, la terminal se encarga de preguntar y repetir. La validación permanece en el archivo del usuario:
+Para añadir una tarea, la terminal abre el panel inferior. Todas las preguntas utilizan `pedir_datos_user()`:
 
 ```python
-class AccionesByUser:
-    # ...
+def anadir_tarea():
+    campos = [
+        {
+            "nombre": "descripcion",
+            "etiqueta": "Descripción de la tarea",
+            "tipo": str,
+            "ejemplo": "Revisar el informe",
+        }
+    ]
 
-    def anadir_tarea(self):
-        self.terminal.ask_and_validate(
-            "Introduce la descripción de la tarea:",
-            self._guardar_tarea,
-        )
-
-    def _guardar_tarea(self, descripcion):
-        if not self.objeto.anadir(descripcion):
-            print("La descripción no puede estar vacía.")
-            return False
-
+    def completar(datos):
+        _objeto.anadir(datos["descripcion"])
         print("Tarea añadida.")
-        return True
+
+    _terminal.pedir_datos_user(
+        titulo="Añadir tarea",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Añadir tarea",
+    )
 ```
 
-El callback devuelve:
+`datos["descripcion"]` ya es un texto validado. Si el campo obligatorio está vacío, el panel muestra el error y no ejecuta `completar()`.
 
-- `True` cuando el dato es válido y termina la pregunta.
-- `False` cuando debe volver a preguntarse.
+Los tipos genéricos disponibles son:
 
-El usuario puede escribir `cancelar` en cualquier pregunta.
+| `tipo` | Resultado |
+|---|---|
+| `str`, `int`, `float`, `bool` | Valor simple ya convertido. |
+| `list`, `tuple`, `set` | Colección escrita con sintaxis Python o separada por comas. |
+| `"MATRIX"` o `"MATRIZ"` | Lista de listas; puede ser vacía, irregular o contener tipos mezclados. |
+| `"BETWEEN"` | Uno de los valores declarados en `opciones`. |
+| `"LITERAL"` | Interpreta `12`, `True`, `None`, listas, etc.; conserva como texto lo que no sea un literal Python. |
+
+El usuario puede cancelar desde el panel. Si ya escribió datos, debe confirmar que quiere descartarlos.
 
 ### 4. Acción con varios pasos
 
-Para modificar una tarea necesitamos primero el índice y después la nueva descripción:
+Para modificar una tarea necesitamos el índice y la nueva descripción. Ambos se declaran en la misma lista y aparecen juntos:
 
 ```python
-class AccionesByUser:
-    # ...
-
-    def modificar_tarea(self):
-        pasos = [
-            {
-                "name": "indice",
-                "prompt": "Introduce el índice:",
-                "validator": self._validar_indice,
-            },
-            {
-                "name": "descripcion",
-                "prompt": "Introduce la nueva descripción:",
-            },
-        ]
-
-        self.terminal.ask_steps(pasos, self._completar_modificacion)
-
-    def _validar_indice(self, texto):
-        if not texto.isdigit():
-            print("El índice debe ser numérico.")
-            return False
-
-        if not self.objeto.existe(int(texto)):
-            print("La tarea no existe.")
-            return False
-
+def _validar_indice(indice):
+    if _objeto.existe(indice):
         return True
+    return False, "La tarea no existe."
 
-    def _completar_modificacion(self, respuestas):
-        indice = int(respuestas["indice"])
-        descripcion = respuestas["descripcion"]
 
-        if self.objeto.modificar(indice, descripcion):
-            print("Tarea modificada.")
-        else:
-            print("No se pudo modificar la tarea.")
+def modificar_tarea():
+    campos = [
+        {
+            "nombre": "indice",
+            "etiqueta": "Índice de la tarea",
+            "tipo": int,
+            "ejemplo": "0",
+            "validador": _validar_indice,
+        },
+        {
+            "nombre": "descripcion",
+            "etiqueta": "Nueva descripción",
+            "tipo": str,
+            "ejemplo": "Publicar el informe",
+        },
+    ]
+
+    def completar(datos):
+        _objeto.modificar(datos["indice"], datos["descripcion"])
+        print("Tarea modificada.")
+
+    _terminal.pedir_datos_user(
+        titulo="Modificar tarea",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Actualiza una tarea existente.",
+        texto_boton="Guardar cambios",
+    )
 ```
 
-La terminal controla el orden, la repetición y la cancelación. El archivo del usuario controla qué datos se piden y cómo se validan.
+Primero se convierte `indice` a `int` y después se ejecuta la validación específica. La terminal presenta el mensaje junto al campo y mantiene abierto el panel si el índice no existe.
+
+Las claves principales de cada campo son:
+
+- `nombre`: clave con la que llegará el dato al callback.
+- `etiqueta`: texto visible en el formulario.
+- `tipo`: conversión que se aplicará.
+- `ejemplo`: ayuda visible para el usuario.
+- `obligatorio`: vale `True` por defecto.
+- `valor_inicial`: contenido inicial del control.
+- `opciones`: valores de un selector.
+- `validador`: regla específica opcional del proyecto.
 
 ### 5. Crear el menú de tareas
 
@@ -323,7 +365,7 @@ Modificar tareas
     Modificar tarea ► modificar_tarea
 ```
 
-Los nombres deben coincidir exactamente con los métodos públicos de `AccionesByUser`.
+Los nombres deben coincidir exactamente con las funciones de `acciones_by_user.py`.
 
 ### 6. Personalizar el título
 
@@ -370,17 +412,18 @@ Después inicia el servidor y prueba:
 - Que el menú se muestra completo.
 - Que `?` enseña nombres de métodos y no `<lambda>`.
 - Que las acciones directas imprimen resultados.
-- Que las preguntas se repiten al introducir un dato inválido.
-- Que `cancelar` abandona una pregunta pendiente.
+- Que los campos inválidos muestran su error sin cerrar el panel.
+- Que cancelar anula el comando y pide confirmación si hay datos escritos.
 - Que las acciones no implementadas aparecen sin ejecutar ninguna función.
 
 ## Principio de diseño
 
 ```text
 menu.txt decide qué opciones existen.
-AccionesByUser decide qué hace cada opción.
+acciones_by_user.py decide qué hace cada opción.
 El modelo gestiona los datos.
-web_terminal.py gestiona la conversación.
+web_terminal.py coordina la conversación.
+formulario_terminal.py gestiona la entrada visual de datos.
 prep_menu.py conecta el menú con XindeX.
 web_app.py solamente crea y conecta las piezas.
 ```

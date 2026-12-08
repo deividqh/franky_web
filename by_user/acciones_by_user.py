@@ -1,637 +1,798 @@
-from ast import literal_eval
-from typing import Any, Callable
+from typing import Any
 
-from .Franky import F_r_a_n_k_y, Rango
+from .Franky import F_r_a_n_k_y
 
 
 def crear_objeto() -> F_r_a_n_k_y:
     """Crea el tablero Franky usado durante toda la sesion web."""
-    return F_r_a_n_k_y(
-        dimension="8x10",
-        head_datapush="Mensaje Head: opcional: str, lista o matriz",
-        pie_datapush="Mensaje Pie: usa < para volver al menu",
-        pad_x=5,
+    dimension = "8x10"
+    head_datapush="Mensaje Head: (Opcional)"
+    pie_datapush="Mensaje Pie: (Opcional)"
+    pad_x = 5
+    return F_r_a_n_k_y( dimension="8x10", head_datapush=head_datapush, pie_datapush=pie_datapush, pad_x=5, )
+
+
+_objeto: F_r_a_n_k_y | None = None
+_terminal: Any = None
+
+
+def configurar_acciones(objeto: F_r_a_n_k_y, terminal_web: Any) -> None:
+    """Guarda las dos dependencias que compartirán las funciones del menú."""
+    global _objeto, _terminal
+
+    if objeto is None:
+        raise ValueError("El objeto de trabajo no puede ser None.")
+    if not callable(getattr(terminal_web, "pedir_datos_user", None)):
+        raise TypeError("La terminal debe contener pedir_datos_user().")
+
+    # ■ WEB_APP CONFIGURA EL CONTEXTO UNA SOLA VEZ AL INICIAR.
+    _objeto = objeto
+    _terminal = terminal_web
+
+
+def _reemplazar_objeto(nuevo_objeto: F_r_a_n_k_y) -> None:
+    """Sustituye el objeto activo cuando una acción crea un tablero nuevo."""
+    global _objeto
+    _objeto = nuevo_objeto
+
+
+# ■ INFORMACION Y CREACION
+def info_TABLERO() -> None:
+    print(
+        "FRANKY representa un tablero formado por celdas.\n"
+        "Permite crear e inicializar tableros, imprimirlos, consultar valores, "
+        f"• El tablero actual tiene dimension {_objeto.dimension}.\n"
+        "• Inserta datos en el Tablero\n"
+        "• Luego Vuelve a Imprimir y Juega con todas las Opciones que hay.\n\n"
+        "...Cada accion que necesita datos los solicita en esta misma terminal."
+    )
+
+def info_begin() -> None:
+    print(
+        "COMO EMPEZAR\n"
+        f"El tablero actual tiene dimension {_objeto.dimension}.\n"
+        "Empieza Imprimiendo el tablero con cualquier accion VER. \n"
+        "Luego Inserta datos en el Tablero\n"
+        "Luego Vuelve a Imprimir y Juega con todas las Opciones que hay.\n"
+        "Cada accion que necesita datos los solicita en esta misma terminal.\n"
+        ""
     )
 
 
-def _entero(texto: str, permite_vacio: bool = False) -> int | None:
-    """Convierte un texto en entero y explica el error sin lanzar excepciones."""
-    texto = texto.strip()
-    if permite_vacio and not texto:
-        return None
-    try:
-        return int(texto)
-    except ValueError:
-        print(f"'{texto}' no es un numero entero valido.")
-        return None
+def crear_tablero() -> None:
+    campos = [
+        {"nombre": "filas", "etiqueta": "Número de filas", "tipo": int, "ejemplo": "8"},
+        {"nombre": "columnas", "etiqueta": "Número de columnas", "tipo": int, "ejemplo": "10"},
+        {"nombre": "pad", "etiqueta": "Pad derecho", "tipo": int, "valor_inicial": "5", "ejemplo": "5"},
+        {"nombre": "head", "etiqueta": "Mensaje de cabecera", "tipo": str, "ejemplo": "Mi tablero", "obligatorio": False, "limpiar": False},
+        {"nombre": "pie", "etiqueta": "Mensaje del pie", "tipo": str, "ejemplo": "Fin del tablero", "obligatorio": False, "limpiar": False},
+        {"nombre": "confirmar", "etiqueta": "Confirmar creación", "tipo": bool, "valor_inicial": "si", "opciones": [{"valor": "si", "etiqueta": "Sí, crear el tablero"}, {"valor": "no", "etiqueta": "No, cancelar"}]},
+    ]
 
+    def completar(datos: dict[str, Any]) -> None:
+        if not datos["confirmar"]:
+            print("Creacion cancelada.")
+            return
+        nuevo_objeto = F_r_a_n_k_y(
+            dimension=f"{datos['filas']}x{datos['columnas']}",
+            head_datapush=datos["head"] or None,
+            pie_datapush=datos["pie"] or None,
+            pad_x=datos["pad"],
+        )
+        _reemplazar_objeto(nuevo_objeto)
+        print(f"Tablero Franky creado: {nuevo_objeto.dimension}.")
 
-def _booleano(texto: str) -> bool | None:
-    """Acepta las formas booleanas mas naturales para el usuario."""
-    valor = texto.strip().lower()
-    if valor in ("true", "1", "si", "sí", "s", "yes", "y"):
+    _terminal.pedir_datos_user(
+        titulo="Crear tablero Franky",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Crea un tablero nuevo y sustituye el tablero actual.",
+        texto_boton="Crear tablero",
+    )
+
+def iniciar_tablero() -> None:
+    campos = [
+        {
+            "nombre": "valor",
+            "etiqueta": "Valor inicial para todas las celdas",
+            "tipo": "LITERAL",
+            "ejemplo": "-",
+            "obligatorio": False,
+            "valor_por_defecto": "",
+        },
+        {
+            "nombre": "confirmar",
+            "etiqueta": "Confirmar inicialización",
+            "tipo": bool,
+            "valor_inicial": "si",
+            "opciones": [
+                {"valor": "si", "etiqueta": "Sí, inicializar"},
+                {"valor": "no", "etiqueta": "No, cancelar"},
+            ],
+        },
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        if not datos["confirmar"]:
+            print("Inicializacion cancelada.")
+            return
+        _objeto.iniciar(valor=datos["valor"])
+        print("Tablero inicializado.")
+
+    _terminal.pedir_datos_user(
+        titulo="Inicializar tablero",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Coloca el mismo valor inicial en todas las celdas.",
+        texto_boton="Inicializar",
+    )
+
+def mode_excel() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        activo = _objeto.set_excel(b_excel=datos["activo"])
+        print(f"Modo Excel {'activado' if activo else 'desactivado'}.")
+
+    _terminal.pedir_datos_user(
+        titulo="Cambiar modo Excel",
+        campos=[
+            {
+                "nombre": "activo",
+                "etiqueta": "Estado del modo Excel",
+                "tipo": bool,
+                "valor_inicial": "si",
+                "opciones": [
+                    {"valor": "si", "etiqueta": "Activado"},
+                    {"valor": "no", "etiqueta": "Desactivado"},
+                ],
+            }
+        ],
+        al_completar=completar,
+        descripcion="Activa o desactiva las referencias de filas y columnas.",
+        texto_boton="Cambiar modo",
+    )
+
+# ■ IMPRESION
+def info_IMPRIMIR() -> None:
+    print(
+        "IMPRIMIR\n"
+        "MAX ajusta cada columna al contenido; \nLITERAL usa ancho de columna 0; \n"
+        "FIXED usa un ancho de columna fijo ; \nLISTA permite un ancho por columna.\n"
+        "Desde/Hasta permite imprimir un rango de filas y columnas con las opciones anteriores."
+    )
+
+def print_max() -> None:
+    def completar(datos: dict[str, Any]) -> bool:
+        _objeto.imprimir(sp_between=datos["espacio"])
         return True
-    if valor in ("false", "0", "no", "n"):
-        return False
-    print("Escribe True/False, si/no o 1/0.")
-    return None
 
+    _terminal.pedir_datos_user(
+        titulo="Imprimir modo MAX",
+        campos=[ { "nombre": "espacio", "etiqueta": "Espacio entre columnas","tipo": int,"ejemplo": "2", } ],
+        al_completar=completar,
+        texto_boton="Imprimir",
+    )
 
-def _valor(texto: str) -> Any:
-    """Interpreta tipos Python sencillos y conserva como texto lo demas."""
-    texto = texto.strip()
-    if not texto:
-        return ""
-    try:
-        return literal_eval(texto)
-    except (ValueError, SyntaxError):
-        return texto
+def print_literal() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.imprimir(ancho_columna=0, sp_between=datos["espacio"])
 
+    _terminal.pedir_datos_user(
+        titulo="Imprimir modo literal o mosaico",
+        campos=[ { "nombre": "espacio", "etiqueta": "Espacio entre columnas", "tipo": int, "ejemplo": "1", } ],
+        al_completar=completar,
+        texto_boton="Imprimir",
+    )
 
-def _lista(texto: str, permite_vacio: bool = False) -> list[Any] | None:
-    """Lee una lista Python o una sucesion sencilla separada por comas."""
-    texto = texto.strip()
-    if not texto and permite_vacio:
-        return None
-    try:
-        valor = literal_eval(texto)
-        if isinstance(valor, (list, tuple)):
-            return list(valor)
-    except (ValueError, SyntaxError):
-        pass
+def print_fixed() -> None:
+    campos = [
+        {"nombre": "ancho", "etiqueta": "Ancho fijo de las columnas", "tipo": int, "ejemplo": "8"},
+        {"nombre": "espacio", "etiqueta": "Espacio entre columnas", "tipo": int, "ejemplo": "2"},
+    ]
 
-    if texto and "[" not in texto and "]" not in texto:
-        return [_valor(item) for item in texto.split(",")]
-
-    print("Introduce una lista, por ejemplo [1, 2, 3] o 1, 2, 3.")
-    return None
-
-
-def _matriz(texto: str) -> list[list[Any]] | None:
-    """Valida una matriz escrita como lista de listas."""
-    try:
-        valor = literal_eval(texto.strip())
-    except (ValueError, SyntaxError):
-        valor = None
-
-    if isinstance(valor, list) and valor and all(isinstance(fila, list) for fila in valor):
-        return valor
-
-    print("Introduce una matriz como [[1, 2], [3, 4]].")
-    return None
-
-
-class AccionesByUser:
-    """Acciones de Franky que el menu externo localiza por su nombre."""
-
-    def __init__(self, franky: F_r_a_n_k_y, terminal: Any) -> None:
-        # ■ El objeto y la terminal se guardan juntos para evitar variables globales.
-        self.franky = franky
-        self.terminal = terminal
-
-    def _pedir(self, prompt: str, accion: Callable[[str], bool]) -> None:
-        """Delega una pregunta sencilla en la terminal web."""
-        self.terminal.ask_and_validate(prompt, accion)
-
-    def _pasos(
-        self,
-        pasos: list[dict[str, Any]],
-        al_terminar: Callable[[dict[str, str]], Any],
-    ) -> None:
-        """Delega una accion de varias preguntas en la terminal web."""
-        self.terminal.ask_steps(pasos, al_terminar)
-
-    @staticmethod
-    def _valida_entero(texto: str) -> bool:
-        return _entero(texto) is not None
-
-    @staticmethod
-    def _valida_entero_opcional(texto: str) -> bool:
-        return not texto.strip() or _entero(texto) is not None
-
-    @staticmethod
-    def _valida_booleano(texto: str) -> bool:
-        return _booleano(texto) is not None
-
-    @staticmethod
-    def _valida_lista(texto: str) -> bool:
-        return _lista(texto) is not None
-
-    @staticmethod
-    def _valida_lista_opcional(texto: str) -> bool:
-        return not texto.strip() or _lista(texto, permite_vacio=True) is not None
-
-    @staticmethod
-    def _valida_matriz(texto: str) -> bool:
-        return _matriz(texto) is not None
-
-    # ■ INFORMACION Y CREACION
-    def info_TABLERO(self) -> None:
-        print(
-            "FRANKY representa un tablero formado por celdas.\n"
-            "Permite crear e inicializar tableros, imprimirlos, consultar, "
-            "insertar y borrar datos, y trabajar con rangos."
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.imprimir(
+            ancho_columna=datos["ancho"],
+            sp_between=datos["espacio"],
         )
 
-    def info_begin(self) -> None:
-        print(
-            "COMO EMPEZAR\n"
-            f"El tablero actual tiene dimension {self.franky.dimension}.\n"
-            "Puedes crear un nuevo Tablero o Usar el que ya existe.\n"
-            "Empieza Imprimiendo el tablero con cualquier accion de impresion. \n"
-            "Luego Inserta datos en el Tablero\n"
-            "Luego Vuelve a Imprimir y Juega con todas las Opciones que hay.\n"
-            "Cada accion que necesita datos los solicita en esta misma terminal.\n"
-            ""
+    _terminal.pedir_datos_user(
+        titulo="Imprimir modo FIXED",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Aplica el mismo ancho a todas las columnas.",
+        texto_boton="Imprimir",
+    )
+
+def print_personal() -> None:
+    campos = [
+        {"nombre": "anchos", "etiqueta": "Lista de anchos", "tipo": list, "ejemplo": "3, 5, 8"},
+        {"nombre": "resto", "etiqueta": "Ancho del resto (opcional)", "tipo": int, "ejemplo": "6", "obligatorio": False},
+        {"nombre": "espacio", "etiqueta": "Espacio entre columnas", "tipo": int, "ejemplo": "2"},
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.imprimir(
+            lista=[int(ancho) for ancho in datos["anchos"]],
+            ancho_columna=datos["resto"],
+            sp_between=datos["espacio"],
         )
 
+    _terminal.pedir_datos_user(
+        titulo="Imprimir con lista de anchos",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Define anchos particulares para las primeras columnas.",
+        texto_boton="Imprimir",
+    )
 
-    def crear_tablero(self) -> None:
-        pasos = [
-            {"name": "filas", "prompt": "Numero de filas:", "validator": self._valida_entero},
-            {"name": "columnas", "prompt": "Numero de columnas:", "validator": self._valida_entero},
-            {"name": "pad", "prompt": "Pad derecho:", "validator": self._valida_entero},
-            {"name": "head", "prompt": "Mensaje de cabecera (puede quedar vacio):", "strip": False},
-            {"name": "pie", "prompt": "Mensaje del pie (puede quedar vacio):", "strip": False},
-            {"name": "confirmar", "prompt": "¿Crear el tablero? (si/no):", "validator": self._valida_booleano},
-        ]
+def print_from_to() -> None:
+    campos = [
+        {"nombre": "desde", "etiqueta": "Fila inicial (opcional)", "tipo": int, "ejemplo": "0", "obligatorio": False},
+        {"nombre": "hasta", "etiqueta": "Fila final (opcional)", "tipo": int, "ejemplo": "5", "obligatorio": False},
+        {"nombre": "anchos", "etiqueta": "Lista de anchos (opcional)", "tipo": list, "ejemplo": "3, 5, 8", "obligatorio": False},
+        {"nombre": "ancho", "etiqueta": "Ancho fijo (opcional)", "tipo": int, "ejemplo": "8", "obligatorio": False},
+        {"nombre": "espacio", "etiqueta": "Espacio entre columnas", "tipo": int, "ejemplo": "2"},
+    ]
 
-        def completar(datos: dict[str, str]) -> None:
-            if not _booleano(datos["confirmar"]):
-                print("Creacion cancelada.")
-                return
-            self.franky = F_r_a_n_k_y(
-                dimension=f"{int(datos['filas'])}x{int(datos['columnas'])}",
-                head_datapush=datos["head"] or None,
-                pie_datapush=datos["pie"] or None,
-                pad_x=int(datos["pad"]),
-            )
-            print(f"Tablero Franky creado: {self.franky.dimension}.")
-
-        self._pasos(pasos, completar)
-
-    def iniciar_tablero(self) -> None:
-        pasos = [
-            {"name": "valor", "prompt": "Valor inicial para todas las celdas:", "strip": False},
-            {"name": "confirmar", "prompt": "¿Inicializar el tablero? (si/no):", "validator": self._valida_booleano},
-        ]
-
-        def completar(datos: dict[str, str]) -> None:
-            if not _booleano(datos["confirmar"]):
-                print("Inicializacion cancelada.")
-                return
-            self.franky.iniciar(valor=_valor(datos["valor"]))
-            print("Tablero inicializado.")
-
-        self._pasos(pasos, completar)
-
-    def mode_excel(self) -> None:
-        def completar(texto: str) -> bool:
-            valor = _booleano(texto)
-            if valor is None:
-                return False
-            activo = self.franky.set_excel(b_excel=valor)
-            print(f"Modo Excel {'activado' if activo else 'desactivado'}.")
-            return True
-
-        self._pedir("Modo Excel (True/False):", completar)
-
-    # ■ IMPRESION
-    def info_IMPRIMIR(self) -> None:
-        print(
-            "IMPRIMIR\n"
-            "MAX ajusta cada columna al contenido; LITERAL usa ancho 0; "
-            "FIXED usa un ancho comun; LISTA permite un ancho por columna."
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.imprimir(
+            fila_from=datos["desde"] if datos["desde"] is not None else 0,
+            fila_to=datos["hasta"],
+            lista=[int(ancho) for ancho in datos["anchos"]] if datos["anchos"] else None,
+            ancho_columna=datos["ancho"],
+            sp_between=datos["espacio"],
         )
 
-    def print_max(self) -> None:
-        def completar(texto: str) -> bool:
-            espacio = _entero(texto)
-            if espacio is None:
-                return False
-            self.franky.imprimir(sp_between=espacio)
-            return True
+    _terminal.pedir_datos_user(
+        titulo="Imprimir desde una fila hasta otra",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Combina el intervalo de filas con las opciones de anchura.",
+        texto_boton="Imprimir",
+    )
 
-        self._pedir("Espacio entre columnas (0 para ninguno):", completar)
+# ■ CONSULTAS GET
+def info_GETTING() -> None:
+    print(
+        "GET permite obtener celdas o valores por nombre, fila, columna "
+        "y rangos de filas o columnas. Los indices empiezan en 0."
+    )
 
-    def print_literal(self) -> None:
-        def completar(texto: str) -> bool:
-            espacio = _entero(texto)
-            if espacio is None:
-                return False
-            self.franky.imprimir(ancho_columna=0, sp_between=espacio)
-            return True
+def get_celda() -> None:
+    campos = [
+        {"nombre": "celda", "etiqueta": "Nombre de celda", "tipo": str, "ejemplo": "B:2"},
+        {
+            "nombre": "tipo",
+            "etiqueta": "Resultado que quieres obtener",
+            "tipo": "BETWEEN",
+            "valor_inicial": "1",
+            "opciones": [
+                {"valor": "1", "etiqueta": "Valor de la celda"},
+                {"valor": "2", "etiqueta": "Objeto Celda"},
+            ],
+        },
+    ]
 
-        self._pedir("Espacio entre columnas:", completar)
+    def completar(datos: dict[str, Any]) -> None:
+        resultado = _objeto.getting(celda=datos["celda"], b_valor=datos["tipo"] == "1")
+        print(resultado if resultado is not None else "Celda no encontrada.")
 
-    def print_fixed(self) -> None:
-        pasos = [
-            {"name": "ancho", "prompt": "Ancho fijo de las columnas:", "validator": self._valida_entero},
-            {"name": "espacio", "prompt": "Espacio entre columnas:", "validator": self._valida_entero},
-        ]
-        self._pasos(
-            pasos,
-            lambda datos: self.franky.imprimir(
-                ancho_columna=int(datos["ancho"]), sp_between=int(datos["espacio"])
-            ),
+    _terminal.pedir_datos_user(
+        titulo="Obtener valor u objeto por celda",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Consulta una celda utilizando su nombre.",
+        texto_boton="Obtener",
+    )
+
+def get_fila_columna() -> None:
+    campos = [
+        {"nombre": "fila", "etiqueta": "Fila", "tipo": int, "ejemplo": "2"},
+        {"nombre": "columna", "etiqueta": "Columna (número o letra)", "tipo": "LITERAL", "ejemplo": "B"},
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        resultado = _objeto.getting(
+            fila=datos["fila"], columna=datos["columna"], b_valor=False
+        )
+        print(resultado if resultado is not None else "Celda no encontrada.")
+
+    _terminal.pedir_datos_user(
+        titulo="Obtener celda por fila y columna",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Obtener",
+    )
+
+def get_fila() -> None:
+    campos = [
+        {"nombre": "desde", "etiqueta": "Fila inicial", "tipo": int, "ejemplo": "0"},
+        {"nombre": "hasta", "etiqueta": "Fila final", "tipo": int, "ejemplo": "3"},
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        print(_objeto.getting(
+            fila=datos["desde"], fila_to=datos["hasta"], b_valor=True
+        ))
+
+    _terminal.pedir_datos_user(
+        titulo="Obtener filas",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Obtener",
+    )
+
+def get_columna() -> None:
+    campos = [
+        {"nombre": "desde", "etiqueta": "Columna inicial", "tipo": int, "ejemplo": "0"},
+        {"nombre": "hasta", "etiqueta": "Columna final", "tipo": int, "ejemplo": "3"},
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        print(_objeto.getting(
+            columna=datos["desde"], columna_to=datos["hasta"], b_valor=True
+        ))
+
+    _terminal.pedir_datos_user(
+        titulo="Obtener columnas",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Obtener",
+    )
+
+def get_matriz_values() -> None:
+    print(_objeto.get_values())
+
+# ■ ESCRITURA PUSH
+def info_push() -> None:
+    print(
+        "PUSH introduce valores, listas o matrices desde una celda. "
+        "Las listas pueden escribirse en horizontal (X) o vertical (Y)."
+    )
+
+def matriz_to_tablero() -> None:
+    campos = [
+        {"nombre": "celda", "etiqueta": "Celda inicial", "tipo": str, "ejemplo": "A:0"},
+        {"nombre": "matriz", "etiqueta": "Matriz", "tipo": "MATRIX", "ejemplo": "[[1, 2], [3, 4]]"},
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.push(data_push=datos["matriz"], celda_inicio=datos["celda"])
+        _objeto.imprimir(ancho_columna=0, sp_between=0)
+
+    _terminal.pedir_datos_user(
+        titulo="Insertar matriz",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Escribe una lista de listas y elige su celda inicial.",
+        texto_boton="Insertar matriz",
+    )
+
+def push_lista() -> None:
+    campos = [
+        {"nombre": "lista", "etiqueta": "Lista", "tipo": list, "ejemplo": "1, 2, 3"},
+        {"nombre": "celda", "etiqueta": "Celda inicial", "tipo": str, "ejemplo": "A:0"},
+        {
+            "nombre": "eje",
+            "etiqueta": "Dirección",
+            "tipo": "BETWEEN",
+            "valor_inicial": "X",
+            "opciones": [
+                {"valor": "X", "etiqueta": "X — Horizontal"},
+                {"valor": "Y", "etiqueta": "Y — Vertical"},
+            ],
+        },
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.push(
+            data_push=datos["lista"], celda_inicio=datos["celda"],
+            b_lineal=True, eje=datos["eje"],
         )
 
-    def print_personal(self) -> None:
-        pasos = [
-            {"name": "anchos", "prompt": "Lista de anchos, por ejemplo 3, 5, 8:", "validator": self._valida_lista},
-            {"name": "resto", "prompt": "Ancho del resto (vacio para ajuste MAX):", "validator": self._valida_entero_opcional},
-            {"name": "espacio", "prompt": "Espacio entre columnas:", "validator": self._valida_entero},
-        ]
+    _terminal.pedir_datos_user(
+        titulo="Insertar lista",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Introduce una lista en horizontal o vertical.",
+        texto_boton="Insertar lista",
+    )
 
-        def completar(datos: dict[str, str]) -> None:
-            anchos = _lista(datos["anchos"])
-            self.franky.imprimir(
-                lista=[int(ancho) for ancho in anchos or []],
-                ancho_columna=_entero(datos["resto"], permite_vacio=True),
-                sp_between=int(datos["espacio"]),
-            )
+def push_valor_over_fila() -> None:
+    campos = [
+        {"nombre": "fila", "etiqueta": "Fila", "tipo": int, "ejemplo": "2"},
+        {"nombre": "valor", "etiqueta": "Valor", "tipo": "LITERAL", "ejemplo": "Pendiente"},
+    ]
 
-        self._pasos(pasos, completar)
-
-    def print_from_to(self) -> None:
-        pasos = [
-            {"name": "desde", "prompt": "Fila inicial (vacio para 0):", "validator": self._valida_entero_opcional},
-            {"name": "hasta", "prompt": "Fila final (vacio para el final):", "validator": self._valida_entero_opcional},
-            {"name": "anchos", "prompt": "Lista de anchos (vacio para ninguna):", "validator": self._valida_lista_opcional},
-            {"name": "ancho", "prompt": "Ancho fijo (vacio para MAX):", "validator": self._valida_entero_opcional},
-            {"name": "espacio", "prompt": "Espacio entre columnas:", "validator": self._valida_entero},
-        ]
-
-        def completar(datos: dict[str, str]) -> None:
-            lista = _lista(datos["anchos"], permite_vacio=True)
-            self.franky.imprimir(
-                fila_from=_entero(datos["desde"], permite_vacio=True) or 0,
-                fila_to=_entero(datos["hasta"], permite_vacio=True),
-                lista=[int(ancho) for ancho in lista] if lista else None,
-                ancho_columna=_entero(datos["ancho"], permite_vacio=True),
-                sp_between=int(datos["espacio"]),
-            )
-
-        self._pasos(pasos, completar)
-
-    # ■ CONSULTAS GET
-    def info_GETTING(self) -> None:
-        print(
-            "GET permite obtener celdas o valores por nombre, fila, columna "
-            "y rangos de filas o columnas. Los indices empiezan en 0."
+    def completar(datos: dict[str, Any]) -> None:
+        celda = _objeto.getting(celda=f"{_objeto.celda_inicio.letra}:{datos['fila']}")
+        if not celda:
+            print("Fila no encontrada.")
+            return
+        _objeto.push(
+            data_push=datos["valor"], celda_inicio=celda.nombre_celda,
+            b_lineal=False, eje="X", repetir=True,
         )
 
-    def get_celda(self) -> None:
-        pasos = [
-            {"name": "celda", "prompt": "Nombre de celda, por ejemplo B:2:"},
-            {"name": "tipo", "prompt": "Escribe 1 para el valor o 2 para el objeto Celda:"},
-        ]
+    _terminal.pedir_datos_user(
+        titulo="Repetir valor sobre una fila",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Insertar valor",
+    )
 
-        def completar(datos: dict[str, str]) -> None:
-            if datos["tipo"] not in ("1", "2"):
-                print("Tipo no valido. Usa 1 o 2.")
-                return
-            resultado = self.franky.getting(celda=datos["celda"], b_valor=datos["tipo"] == "1")
-            print(resultado if resultado is not None else "Celda no encontrada.")
+def push_valor_over_columna() -> None:
+    campos = [
+        {"nombre": "columna", "etiqueta": "Columna", "tipo": int, "ejemplo": "2"},
+        {"nombre": "valor", "etiqueta": "Valor", "tipo": "LITERAL", "ejemplo": "Pendiente"},
+    ]
 
-        self._pasos(pasos, completar)
-
-    def get_fila_columna(self) -> None:
-        pasos = [
-            {"name": "fila", "prompt": "Fila:", "validator": self._valida_entero},
-            {"name": "columna", "prompt": "Columna (numero o letra):"},
-        ]
-
-        def completar(datos: dict[str, str]) -> None:
-            resultado = self.franky.getting(
-                fila=int(datos["fila"]), columna=_valor(datos["columna"]), b_valor=False
-            )
-            print(resultado if resultado is not None else "Celda no encontrada.")
-
-        self._pasos(pasos, completar)
-
-    def get_fila(self) -> None:
-        pasos = [
-            {"name": "desde", "prompt": "Fila desde:", "validator": self._valida_entero},
-            {"name": "hasta", "prompt": "Fila hasta:", "validator": self._valida_entero},
-        ]
-        self._pasos(
-            pasos,
-            lambda datos: print(self.franky.getting(
-                fila=int(datos["desde"]), fila_to=int(datos["hasta"]), b_valor=True
-            )),
+    def completar(datos: dict[str, Any]) -> None:
+        celda = _objeto.getting(columna=datos["columna"], fila=0)
+        if not celda:
+            print("Columna no encontrada.")
+            return
+        _objeto.push(
+            data_push=datos["valor"], celda_inicio=celda.nombre_celda,
+            b_lineal=False, eje="Y", repetir=True,
         )
 
-    def get_columna(self) -> None:
-        pasos = [
-            {"name": "desde", "prompt": "Columna desde (numero):", "validator": self._valida_entero},
-            {"name": "hasta", "prompt": "Columna hasta (numero):", "validator": self._valida_entero},
-        ]
-        self._pasos(
-            pasos,
-            lambda datos: print(self.franky.getting(
-                columna=int(datos["desde"]), columna_to=int(datos["hasta"]), b_valor=True
-            )),
+    _terminal.pedir_datos_user(
+        titulo="Repetir valor sobre una columna",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Insertar valor",
+    )
+
+def push_celda() -> None:
+    campos = [
+        {"nombre": "celda", "etiqueta": "Celda inicial", "tipo": str, "ejemplo": "C:3"},
+        {"nombre": "valor", "etiqueta": "Valor", "tipo": "LITERAL", "ejemplo": "Hola Franky"},
+        {
+            "nombre": "modo",
+            "etiqueta": "Tratamiento del texto",
+            "tipo": "BETWEEN",
+            "valor_inicial": "C",
+            "opciones": [
+                {"valor": "C", "etiqueta": "Conservar la cadena"},
+                {"valor": "L", "etiqueta": "Separar el texto"},
+            ],
+        },
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.push(
+            data_push=datos["valor"],
+            celda_inicio=datos["celda"],
+            b_lineal=datos["modo"] == "L",
         )
 
-    def get_matriz_values(self) -> None:
-        print(self.franky.get_values())
+    _terminal.pedir_datos_user(
+        titulo="Insertar valor por nombre de celda",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Insertar valor",
+    )
 
-    # ■ ESCRITURA PUSH
-    def info_push(self) -> None:
-        print(
-            "PUSH introduce valores, listas o matrices desde una celda. "
-            "Las listas pueden escribirse en horizontal (X) o vertical (Y)."
+def push_fila_columna() -> None:
+    campos = [
+        {"nombre": "fila", "etiqueta": "Fila", "tipo": int, "ejemplo": "2"},
+        {"nombre": "columna", "etiqueta": "Columna", "tipo": int, "ejemplo": "3"},
+        {"nombre": "valor", "etiqueta": "Valor", "tipo": "LITERAL", "ejemplo": "Hola"},
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        celda = _objeto.getting(fila=datos["fila"], columna=datos["columna"])
+        if not celda:
+            print("Celda no encontrada.")
+            return
+        _objeto.push(
+            data_push=datos["valor"], celda_inicio=celda.nombre_celda, b_lineal=False
         )
 
-    def matriz_to_tablero(self) -> None:
-        pasos = [
-            {"name": "celda", "prompt": "Celda inicial, por ejemplo A:0:"},
-            {"name": "matriz", "prompt": "Matriz, por ejemplo [[1, 2], [3, 4]]:", "validator": self._valida_matriz},
-        ]
+    _terminal.pedir_datos_user(
+        titulo="Insertar valor por fila y columna",
+        campos=campos,
+        al_completar=completar,
+        texto_boton="Insertar valor",
+    )
 
-        def completar(datos: dict[str, str]) -> None:
-            self.franky.push(data_push=_matriz(datos["matriz"]), celda_inicio=datos["celda"])
-            self.franky.imprimir(ancho_columna=0, sp_between=0)
+# ■ BORRADO
+def info_DEL() -> None:
+    print("DEL repone el valor inicial de una celda, una fila o una columna.")
 
-        self._pasos(pasos, completar)
+def del_celda() -> None:
+    campos = [
+        {"nombre": "fila", "etiqueta": "Fila a borrar", "tipo": int, "ejemplo": "2"},
+        {"nombre": "columna", "etiqueta": "Columna a borrar (número o letra)", "tipo": "LITERAL", "ejemplo": "B"},
+    ]
 
-    def push_lista(self) -> None:
-        pasos = [
-            {"name": "lista", "prompt": "Lista, por ejemplo 1, 2, 3:", "validator": self._valida_lista},
-            {"name": "celda", "prompt": "Celda inicial:"},
-            {"name": "eje", "prompt": "Eje X (horizontal) o Y (vertical):"},
-        ]
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.delete(fila=datos["fila"], columna=datos["columna"])
 
-        def completar(datos: dict[str, str]) -> None:
-            eje = datos["eje"].upper()
-            if eje not in ("X", "Y"):
-                print("Eje no valido. Usa X o Y.")
-                return
-            self.franky.push(
-                data_push=_lista(datos["lista"]), celda_inicio=datos["celda"],
-                b_lineal=True, eje=eje,
-            )
+    _terminal.pedir_datos_user(
+        titulo="Borrar una celda",
+        campos=campos,
+        al_completar=completar,
+        descripcion="La celda recuperará el valor inicial del tablero.",
+        texto_boton="Borrar celda",
+    )
 
-        self._pasos(pasos, completar)
+def del_fila() -> None:
+    campos = [
+        {"nombre": "fila", "etiqueta": "Fila a borrar", "tipo": int, "ejemplo": "2"},
+        {
+            "nombre": "confirmar",
+            "etiqueta": "Confirmar borrado",
+            "tipo": bool,
+            "valor_inicial": "no",
+            "opciones": [
+                {"valor": "no", "etiqueta": "No, conservar la fila"},
+                {"valor": "si", "etiqueta": "Sí, borrar la fila"},
+            ],
+        },
+    ]
 
-    def push_valor_over_fila(self) -> None:
-        pasos = [
-            {"name": "fila", "prompt": "Fila:", "validator": self._valida_entero},
-            {"name": "valor", "prompt": "Valor:", "strip": False},
-        ]
+    def completar(datos: dict[str, Any]) -> None:
+        if datos["confirmar"]:
+            _objeto.delete(fila=datos["fila"])
+            print("Fila borrada.")
+        else:
+            print("Borrado cancelado.")
 
-        def completar(datos: dict[str, str]) -> None:
-            celda = self.franky.getting(celda=f"{self.franky.celda_inicio.letra}:{datos['fila']}")
-            if not celda:
-                print("Fila no encontrada.")
-                return
-            self.franky.push(
-                data_push=_valor(datos["valor"]), celda_inicio=celda.nombre_celda,
-                b_lineal=False, eje="X", repetir=True,
-            )
+    _terminal.pedir_datos_user(
+        titulo="Borrar una fila",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Todos sus valores volverán al valor inicial.",
+        texto_boton="Aplicar",
+    )
 
-        self._pasos(pasos, completar)
+def del_columna() -> None:
+    campos = [
+        {"nombre": "columna", "etiqueta": "Columna a borrar (número o letra)", "tipo": "LITERAL", "ejemplo": "B"},
+        {
+            "nombre": "confirmar",
+            "etiqueta": "Confirmar borrado",
+            "tipo": bool,
+            "valor_inicial": "no",
+            "opciones": [
+                {"valor": "no", "etiqueta": "No, conservar la columna"},
+                {"valor": "si", "etiqueta": "Sí, borrar la columna"},
+            ],
+        },
+    ]
 
-    def push_valor_over_columna(self) -> None:
-        pasos = [
-            {"name": "columna", "prompt": "Columna (numero):", "validator": self._valida_entero},
-            {"name": "valor", "prompt": "Valor:", "strip": False},
-        ]
+    def completar(datos: dict[str, Any]) -> None:
+        if not datos["confirmar"]:
+            print("Borrado cancelado.")
+            return
+        celda = _objeto.get_celda(fila=0, columna=datos["columna"])
+        if not celda:
+            print("Columna no encontrada.")
+            return
+        _objeto.delete(columna=celda.columna)
+        print("Columna borrada.")
 
-        def completar(datos: dict[str, str]) -> None:
-            celda = self.franky.getting(columna=int(datos["columna"]), fila=0)
-            if not celda:
-                print("Columna no encontrada.")
-                return
-            self.franky.push(
-                data_push=_valor(datos["valor"]), celda_inicio=celda.nombre_celda,
-                b_lineal=False, eje="Y", repetir=True,
-            )
+    _terminal.pedir_datos_user(
+        titulo="Borrar una columna",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Todos sus valores volverán al valor inicial.",
+        texto_boton="Aplicar",
+    )
 
-        self._pasos(pasos, completar)
+# ■ RANGOS
+def info_RANGO() -> None:
+    print(
+        "Un rango agrupa celdas con nombre, celda inicial y dimension. "
+        "Puede consultarse, imprimirse, eliminarse y sincronizarse con PULL."
+    )
 
-    def push_celda(self) -> None:
-        pasos = [
-            {"name": "celda", "prompt": "Celda inicial:"},
-            {"name": "valor", "prompt": "Valor:", "strip": False},
-            {"name": "modo", "prompt": "L para separar el texto o C para conservar la cadena:"},
-        ]
+def crear_rango() -> None:
+    campos = [
+        {"nombre": "nombre", "etiqueta": "Nombre del rango", "tipo": str, "ejemplo": "zona_ventas"},
+        {"nombre": "celda", "etiqueta": "Celda inicial", "tipo": str, "ejemplo": "A:0"},
+        {"nombre": "dimension", "etiqueta": "Dimensión o celda final", "tipo": str, "ejemplo": "3x4 o M:8"},
+    ]
 
-        def completar(datos: dict[str, str]) -> None:
-            modo = datos["modo"].upper()
-            if modo not in ("L", "C"):
-                print("Modo no valido. Usa L o C.")
-                return
-            self.franky.push(
-                data_push=_valor(datos["valor"]), celda_inicio=datos["celda"], b_lineal=modo == "L"
-            )
+    def completar(datos: dict[str, Any]) -> None:
+        rango = _objeto.crear_rango(
+            nombre=datos["nombre"], celda_inicio=datos["celda"], dimension=datos["dimension"]
+        )
+        print("Rango creado." if rango else "No se pudo crear el rango.")
 
-        self._pasos(pasos, completar)
+    _terminal.pedir_datos_user(
+        titulo="Crear rango",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Crea un rango con nombre dentro del tablero actual.",
+        texto_boton="Crear rango",
+    )
 
-    def push_fila_columna(self) -> None:
-        pasos = [
-            {"name": "fila", "prompt": "Fila:", "validator": self._valida_entero},
-            {"name": "columna", "prompt": "Columna:", "validator": self._valida_entero},
-            {"name": "valor", "prompt": "Valor:", "strip": False},
-        ]
+def buscar_rango() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        nombre = datos["nombre"]
+        resultado = _objeto if not nombre else _objeto.buscar_rango(nombre_rango=nombre)
+        print(resultado if resultado else "Rango no encontrado.")
 
-        def completar(datos: dict[str, str]) -> None:
-            celda = self.franky.getting(fila=int(datos["fila"]), columna=int(datos["columna"]))
-            if not celda:
-                print("Celda no encontrada.")
-                return
-            self.franky.push(
-                data_push=_valor(datos["valor"]), celda_inicio=celda.nombre_celda, b_lineal=False
-            )
+    _terminal.pedir_datos_user(
+        titulo="Buscar rango",
+        campos=[
+            {
+                "nombre": "nombre",
+                "etiqueta": "Nombre del rango",
+                "tipo": str,
+                "ejemplo": "zona_ventas",
+                "obligatorio": False,
+                "valor_por_defecto": "",
+            }
+        ],
+        al_completar=completar,
+        texto_boton="Buscar",
+    )
 
-        self._pasos(pasos, completar)
+def delete_rango() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        resultado = _objeto.delete(rango=datos["nombre"], b_rango=True)
+        print(resultado if resultado else "Rango no encontrado.")
 
-    # ■ BORRADO
-    def info_DEL(self) -> None:
-        print("DEL repone el valor inicial de una celda, una fila o una columna.")
+    _terminal.pedir_datos_user(
+        titulo="Eliminar rango",
+        campos=[
+            {"nombre": "nombre", "etiqueta": "Nombre del rango a eliminar", "tipo": str, "ejemplo": "zona_ventas"}
+        ],
+        al_completar=completar,
+        texto_boton="Eliminar rango",
+    )
 
-    def del_celda(self) -> None:
-        pasos = [
-            {"name": "fila", "prompt": "Fila a borrar:", "validator": self._valida_entero},
-            {"name": "columna", "prompt": "Columna a borrar (numero o letra):"},
-        ]
-        self._pasos(
-            pasos,
-            lambda datos: self.franky.delete(
-                fila=int(datos["fila"]), columna=_valor(datos["columna"])
-            ),
+def print_rango() -> None:
+    def completar(datos: dict[str, Any]) -> bool:
+        rango = _objeto.buscar_rango(nombre_rango=datos["nombre"])
+        if not rango:
+            print("Rango no encontrado.")
+            return False
+        rango.imprimir(sp_between=2)
+        return True
+
+    _terminal.pedir_datos_user(
+        titulo="Imprimir rango",
+        campos=[
+            {"nombre": "nombre", "etiqueta": "Nombre del rango a imprimir", "tipo": str, "ejemplo": "zona_ventas"}
+        ],
+        al_completar=completar,
+        texto_boton="Imprimir",
+    )
+
+def ver_info_rangos() -> None:
+    campos = [
+        {"nombre": "nombre", "etiqueta": "Nombre exacto (opcional)", "tipo": str, "ejemplo": "zona_ventas", "obligatorio": False, "valor_por_defecto": ""},
+        {"nombre": "like", "etiqueta": "Filtro parcial LIKE (opcional)", "tipo": str, "ejemplo": "zona", "obligatorio": False, "valor_por_defecto": ""},
+        {"nombre": "flag", "etiqueta": "Flag (opcional)", "tipo": str, "ejemplo": "ROW_SYS", "obligatorio": False, "valor_por_defecto": ""},
+    ]
+
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.ver_rangos(
+            nombre_rango=datos["nombre"], like_name=datos["like"], flag=datos["flag"]
         )
 
-    def del_fila(self) -> None:
-        pasos = [
-            {"name": "fila", "prompt": "Fila a borrar:", "validator": self._valida_entero},
-            {"name": "confirmar", "prompt": "¿Continuar? (si/no):", "validator": self._valida_booleano},
-        ]
+    _terminal.pedir_datos_user(
+        titulo="Ver información de rangos",
+        campos=campos,
+        al_completar=completar,
+        descripcion="Puedes usar uno de los filtros o dejarlos todos vacíos.",
+        texto_boton="Consultar",
+    )
 
-        def completar(datos: dict[str, str]) -> None:
-            if _booleano(datos["confirmar"]):
-                self.franky.delete(fila=int(datos["fila"]))
-                print("Fila borrada.")
-            else:
-                print("Borrado cancelado.")
+def pull() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        if datos["nombre"]:
+            _objeto.pull(rango=datos["nombre"])
+        else:
+            _objeto.pull_all()
+        print("Datos enviados al rango o rangos seleccionados.")
 
-        self._pasos(pasos, completar)
+    _terminal.pedir_datos_user(
+        titulo="Llevar datos a rango",
+        campos=[
+            {
+                "nombre": "nombre",
+                "etiqueta": "Nombre del rango",
+                "tipo": str,
+                "ejemplo": "zona_ventas",
+                "obligatorio": False,
+                "valor_por_defecto": "",
+            }
+        ],
+        al_completar=completar,
+        descripcion="Si lo dejas vacío se actualizarán todos los rangos.",
+        texto_boton="Actualizar",
+    )
 
-    def del_columna(self) -> None:
-        pasos = [
-            {"name": "columna", "prompt": "Columna a borrar (numero o letra):"},
-            {"name": "confirmar", "prompt": "¿Continuar? (si/no):", "validator": self._valida_booleano},
-        ]
+# ■ MISCELANEA (sin opciones de color)
+def push_masivo() -> None:
+    matriz = [[False, None, "Kun"], [4, 5.5, 6, "Ey You"], [True, 1, "Vygostsky"]]
 
-        def completar(datos: dict[str, str]) -> None:
-            if not _booleano(datos["confirmar"]):
-                print("Borrado cancelado.")
-                return
-            celda = self.franky.get_celda(fila=0, columna=_valor(datos["columna"]))
-            if not celda:
-                print("Columna no encontrada.")
-                return
-            self.franky.delete(columna=celda.columna)
-            print("Columna borrada.")
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.push(data_push=matriz, celda_inicio=datos["celda"])
+        print(f"Matriz insertada: {matriz}")
+        _objeto.imprimir(ancho_columna=0, sp_between=0)
 
-        self._pasos(pasos, completar)
+    _terminal.pedir_datos_user(
+        titulo="Push masivo de ejemplo",
+        campos=[
+            {"nombre": "celda", "etiqueta": "Celda inicial para la matriz", "tipo": str, "ejemplo": "A:0"}
+        ],
+        al_completar=completar,
+        texto_boton="Insertar ejemplo",
+    )
 
-    # ■ RANGOS
-    def info_RANGO(self) -> None:
-        print(
-            "Un rango agrupa celdas con nombre, celda inicial y dimension. "
-            "Puede consultarse, imprimirse, eliminarse y sincronizarse con PULL."
-        )
+def get_datos_generales() -> None:
+    print(f"Ultima fila usada: {_objeto.last_fila_used()}")
+    print(f"Ultima columna usada: {_objeto.get_last_columna_used()}")
+    print(f"Maximos por columna: {_objeto.get_lst_max_columnas()}")
+    print(f"Longitudes por fila: {_objeto.get_lstlen_valores_xfila()}")
 
-    def crear_rango(self) -> None:
-        pasos = [
-            {"name": "nombre", "prompt": "Nombre del rango:"},
-            {"name": "celda", "prompt": "Celda inicial, por ejemplo A:0:"},
-            {"name": "dimension", "prompt": "Dimension 3x4 o celda final M:8:"},
-        ]
+def cambia_cabecera() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        if not datos["cabecera"]:
+            print("Cabecera sin cambios.")
+            return
+        _objeto.set_head(data_push=datos["cabecera"])
+        print("Cabecera actualizada.")
 
-        def completar(datos: dict[str, str]) -> None:
-            rango = self.franky.crear_rango(
-                nombre=datos["nombre"], celda_inicio=datos["celda"], dimension=datos["dimension"]
-            )
-            print("Rango creado." if rango else "No se pudo crear el rango.")
+    _terminal.pedir_datos_user(
+        titulo="Cambiar cabecera",
+        campos=[
+            {
+                "nombre": "cabecera",
+                "etiqueta": "Nueva cabecera",
+                "tipo": str,
+                "ejemplo": "Resumen de ventas",
+                "obligatorio": False,
+                "valor_por_defecto": "",
+            }
+        ],
+        al_completar=completar,
+        texto_boton="Cambiar cabecera",
+    )
 
-        self._pasos(pasos, completar)
+def cambia_pie() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        if datos["pie"] is None:
+            print("Pie sin cambios.")
+            return
+        _objeto.set_pie(data_push=datos["pie"])
+        print("Pie actualizado.")
 
-    def buscar_rango(self) -> None:
-        def completar(nombre: str) -> bool:
-            resultado = self.franky if not nombre.strip() else self.franky.buscar_rango(nombre_rango=nombre)
-            print(resultado if resultado else "Rango no encontrado.")
-            return True
+    _terminal.pedir_datos_user(
+        titulo="Cambiar pie",
+        campos=[
+            {
+                "nombre": "pie",
+                "etiqueta": "Nuevo pie",
+                "tipo": list,
+                "ejemplo": "Página 1, Fin",
+                "obligatorio": False,
+            }
+        ],
+        al_completar=completar,
+        descripcion="Escribe una lista Python o varios valores separados por comas.",
+        texto_boton="Cambiar pie",
+    )
 
-        self._pedir("Nombre del rango (vacio muestra el tablero):", completar)
+def set_estilo_marco() -> None:
+    def completar(datos: dict[str, Any]) -> None:
+        _objeto.style(estilo=datos["estilo"])
+        print(f"Estilo cambiado a {datos['estilo']}.")
+        _objeto.imprimir()
 
-    def delete_rango(self) -> None:
-        def completar(nombre: str) -> bool:
-            resultado = self.franky.delete(rango=nombre, b_rango=True)
-            print(resultado if resultado else "Rango no encontrado.")
-            return True
-
-        self._pedir("Nombre del rango a eliminar:", completar)
-
-    def print_rango(self) -> None:
-        def completar(nombre: str) -> bool:
-            rango = self.franky.buscar_rango(nombre_rango=nombre)
-            if not rango:
-                print("Rango no encontrado.")
-                return False
-            rango.imprimir(sp_between=2)
-            return True
-
-        self._pedir("Nombre del rango a imprimir:", completar)
-
-    def ver_info_rangos(self) -> None:
-        pasos = [
-            {"name": "nombre", "prompt": "Nombre exacto (puede quedar vacio):"},
-            {"name": "like", "prompt": "Filtro parcial LIKE (puede quedar vacio):"},
-            {"name": "flag", "prompt": "Flag (puede quedar vacio):"},
-        ]
-        self._pasos(
-            pasos,
-            lambda datos: self.franky.ver_rangos(
-                nombre_rango=datos["nombre"], like_name=datos["like"], flag=datos["flag"]
-            ),
-        )
-
-    def pull(self) -> None:
-        def completar(nombre: str) -> bool:
-            if nombre.strip():
-                self.franky.pull(rango=nombre)
-            else:
-                self.franky.pull_all()
-            print("Datos enviados al rango o rangos seleccionados.")
-            return True
-
-        self._pedir("Nombre del rango (vacio para todos):", completar)
-
-    # ■ MISCELANEA (sin opciones de color)
-    def push_masivo(self) -> None:
-        matriz = [[False, None, "Kun"], [4, 5.5, 6, "Ey You"], [True, 1, "Vygostsky"]]
-
-        def completar(celda: str) -> bool:
-            self.franky.push(data_push=matriz, celda_inicio=celda)
-            print(f"Matriz insertada: {matriz}")
-            self.franky.imprimir(ancho_columna=0, sp_between=0)
-            return True
-
-        self._pedir("Celda inicial para la matriz:", completar)
-
-    # def impresion_masiva(self) -> None:
-    #     matriz = [["wIP", 12, "14", 16], [23, "25", 27], [True, "WIP", None]]
-    #     rango = Rango(
-    #         nombre_rango="r2d2", celda_inicio="B:0", dimension="5x5", valor_default="-"
-    #     )
-    #     rango.push(data_push=matriz, celda_inicio="C:2")
-    #     print("Rango de demostracion en modo MAX:")
-    #     rango.imprimir(sp_between=2)
-
-    def get_datos_generales(self) -> None:
-        print(f"Ultima fila usada: {self.franky.last_fila_used()}")
-        print(f"Ultima columna usada: {self.franky.get_last_columna_used()}")
-        print(f"Maximos por columna: {self.franky.get_lst_max_columnas()}")
-        print(f"Longitudes por fila: {self.franky.get_lstlen_valores_xfila()}")
-
-    def cambia_cabecera(self) -> None:
-        def completar(texto: str) -> bool:
-            if not texto:
-                print("Cabecera sin cambios.")
-                return True
-            self.franky.set_head(data_push=texto)
-            print("Cabecera actualizada.")
-            return True
-
-        self._pedir("Nueva cabecera (vacio para cancelar):", completar)
-
-    def cambia_pie(self) -> None:
-        def completar(texto: str) -> bool:
-            if not texto.strip():
-                print("Pie sin cambios.")
-                return True
-            valores = _lista(texto)
-            if valores is None:
-                return False
-            self.franky.set_pie(data_push=valores)
-            print("Pie actualizado.")
-            return True
-
-        self._pedir("Nuevo pie como lista o valores separados por comas:", completar)
-
-    def set_estilo_marco(self) -> None:
-        def completar(estilo: str) -> bool:
-            if not estilo.strip():
-                print("Escribe un nombre de estilo.")
-                return False
-            self.franky.style(estilo=estilo.strip())
-            print(f"Estilo cambiado a {estilo.strip()}.")
-            self.franky.imprimir()
-            return True
-
-        self._pedir(
-            "Estilo: franky, default, unicode, doble, vacio, moderno o elegante:", completar
-        )
+    _terminal.pedir_datos_user(
+        titulo="Cambiar tipo de marco",
+        campos=[
+            {"nombre": "estilo", "etiqueta": "Estilo del marco", "tipo": str, "ejemplo": "unicode"}
+        ],
+        al_completar=completar,
+        descripcion="Estilos disponibles: franky, default, unicode, doble, vacío, moderno y elegante.",
+        texto_boton="Cambiar estilo",
+    )

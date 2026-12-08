@@ -2545,11 +2545,13 @@ class Tablero(Rango):
             for rango in lst_rangos_to_pull:
                 self.cross(rango = rango, to_rango=True)            
                 pass
-            return True
+
         except Exception as e:
             print(f'{e}')
             return None
-        
+        finally:
+            pass
+        return True
 
     # ███████████████████████████████████████████████████████████████████████████████████
     # - C R E A R   R A N G O  - 

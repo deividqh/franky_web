@@ -47,6 +47,54 @@
 
             <pre id="terminal-output" class="terminal-output" tabindex="0" aria-live="polite">Preparando Franky Web…</pre>
 
+            <div
+                id="terminal-form-layer"
+                class="terminal-form-layer"
+                aria-hidden="true"
+                hidden
+            >
+                <button
+                    id="terminal-form-backdrop"
+                    class="terminal-form-backdrop"
+                    type="button"
+                    aria-label="Cancelar la acción pendiente"
+                ></button>
+
+                <section
+                    class="terminal-form-panel"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="action-form-title"
+                >
+                    <header class="terminal-form-panel__header">
+                        <div>
+                            <p class="terminal-form-panel__path">Franky / Acción</p>
+                            <h3 id="action-form-title">Completar acción</h3>
+                            <p id="action-form-description" class="terminal-form-panel__description"></p>
+                        </div>
+                        <button id="action-close" class="terminal-form-panel__close" type="button" aria-label="Cerrar">×</button>
+                    </header>
+
+                    <form id="action-form" class="action-form" novalidate>
+                        <p id="action-form-alert" class="action-form__alert" role="alert" hidden></p>
+                        <div id="action-fields" class="action-fields"></div>
+
+                        <div id="discard-confirm" class="discard-confirm" role="alert" hidden>
+                            <p>Hay datos sin guardar. ¿Quieres descartarlos?</p>
+                            <div>
+                                <button id="discard-continue" type="button">Seguir editando</button>
+                                <button id="discard-confirm-button" type="button">Descartar</button>
+                            </div>
+                        </div>
+
+                        <footer class="action-form__footer">
+                            <button id="action-cancel" class="button-secondary" type="button">Cancelar</button>
+                            <button id="action-submit" class="button-primary" type="submit">Ejecutar</button>
+                        </footer>
+                    </form>
+                </section>
+            </div>
+
             <form id="command-form" class="terminal-command" autocomplete="off">
                 <label for="command-input">Comando o respuesta</label>
                 <div class="terminal-command__row">
