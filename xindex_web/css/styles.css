@@ -323,20 +323,29 @@ h2 {
     color: var(--muted);
     font-size: .9rem;
 }
-.project-documentation h2 { margin: 2.5rem 0 1rem; }
-.project-documentation h3 { margin: 1.75rem 0 .75rem; color: var(--terminal-text); }
+.project-documentation h2 { margin: 2.5rem 0 1rem; color: var(--ink); }
+.project-documentation h3 { margin: 1.75rem 0 .75rem; color: var(--ink); }
 .project-documentation p,
 .project-documentation ul { line-height: 1.7; }
 .project-documentation a { color: var(--accent); }
-.project-documentation code { color: var(--terminal-text); }
+.project-documentation code {
+    padding: .1rem .3rem;
+    color: var(--ink);
+    background: rgba(41, 43, 43, .08);
+}
 .project-documentation pre {
     padding: 1rem;
     overflow-x: auto;
     border: 1px solid var(--terminal-line);
     border-radius: 6px;
-    background: var(--terminal-bg);
+    background: var(--terminal);
     color: var(--terminal-text);
     font: 400 .85rem/1.55 var(--font);
+}
+.project-documentation pre code {
+    padding: 0;
+    color: inherit;
+    background: transparent;
 }
 
 @media (max-width: 620px) {
