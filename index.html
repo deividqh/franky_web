@@ -25,8 +25,7 @@
                 <span class="stack-tag stack-tag--terminal">Web CLI</span>
             </div>
             <p class="project-summary">
-                Tableros interactivos con celdas, rangos, impresión y operaciones de datos desde el navegador.
-                La aplicación CLI completa permanece disponible en su repositorio original.
+                Clase de Python para organizar datos en una cuadrícula de celdas y mostrarlos en la terminal con un formato legible.
             </p>
             <nav class="project-links" aria-label="Enlaces del proyecto">
                 <a href="https://github.com/deividqh" target="_blank" rel="noopener">Proyectos originales</a>
@@ -114,12 +113,198 @@
             </form>
         </section>
 
-        <aside class="browser-note">
-            <strong>Sesión temporal</strong>
+        <article class="project-documentation">
             <p>
-                Los cambios se conservan mientras esta pestaña permanezca abierta. Al recargar se recupera el tablero inicial.
+                Franky permite colocar valores, listas o matrices usando coordenadas como <code>A:0</code>, consultar los datos y presentar el resultado con cabecera, cuerpo, pie y distintos estilos de marco. Puede resultar útil para crear resúmenes, inventarios, menús, informes rápidos o cualquier salida tabular en una aplicación de consola.
             </p>
-        </aside>
+
+            <p>
+                Repositorio: <a href="https://github.com/deividqh/F_r_a_n_k_y" target="_blank" rel="noopener">github.com/deividqh/F_r_a_n_k_y</a>
+            </p>
+
+            <h2>Qué puedes hacer con Franky</h2>
+            <ul>
+                <li>Crear una cuadrícula indicando sus filas y columnas.</li>
+                <li>Insertar un valor, una lista horizontal o vertical, o una matriz completa.</li>
+                <li>Consultar una celda, una fila, una columna o todos los valores.</li>
+                <li>Imprimir los datos con anchos de columna automáticos, fijos o personalizados.</li>
+                <li>Añadir una cabecera y un pie opcionales.</li>
+                <li>Mostrar referencias de filas y columnas con el modo Excel.</li>
+                <li>Crear rangos con nombre para trabajar con una zona concreta de la cuadrícula.</li>
+                <li>Cambiar los caracteres, el margen y el espaciado del marco.</li>
+            </ul>
+            <p>Las filas empiezan en <code>0</code> y las columnas se identifican con letras. Por ejemplo, <code>A:0</code> es la primera celda y <code>C:2</code> es la celda de la tercera columna y la tercera fila.</p>
+
+            <h2>Requisitos</h2>
+            <ul>
+                <li>Python 3.12 o posterior.</li>
+                <li><a href="https://pypi.org/project/colorama/" target="_blank" rel="noopener"><code>colorama</code></a></li>
+                <li><a href="https://pypi.org/project/pyfiglet/" target="_blank" rel="noopener"><code>pyfiglet</code></a></li>
+            </ul>
+            <p>Instala las dependencias con:</p>
+            <pre><code>python -m pip install colorama pyfiglet</code></pre>
+
+            <h2>Instalación</h2>
+            <p>Clona el repositorio:</p>
+            <pre><code>git clone https://github.com/deividqh/F_r_a_n_k_y.git
+cd F_r_a_n_k_y</code></pre>
+            <p>Para usar la clase en otro proyecto solo necesitas copiar <code>Franky.py</code> e instalar sus dos dependencias. Los demás archivos del repositorio pertenecen a la demostración interactiva.</p>
+
+            <h2>Ejemplo rápido</h2>
+            <p>Este ejemplo crea un pequeño inventario, inserta una matriz y la imprime:</p>
+            <pre><code>from Franky import F_r_a_n_k_y
+
+
+franky = F_r_a_n_k_y(
+    dimension="3x3",          # filas x columnas
+    head_datapush="Inventario",
+    pie_datapush="Fin",
+    pad_x=2,
+)
+
+datos = [
+    ["Producto", "Stock", "Precio"],
+    ["Teclado", 8, 24.90],
+    ["Ratón", 15, 12.50],
+]
+
+franky.push(data_push=datos, celda_inicio="A:0")
+
+# Usa un marco compatible con cualquier terminal.
+franky.style("default")
+franky.imprimir(sp_between=1)</code></pre>
+            <p>Salida aproximada:</p>
+            <pre><code>+++++++++++++++++++++++++++++
+|  Inventario                |
+++++++++++++++++++++++++++++
+|  Producto Stock Precio     |
+|  Teclado  8     24.9       |
+|  Ratón    15    12.5       |
+++++++++++++++++++++++++++++
+|  Fin                       |
+++++++++++++++++++++++++++++</code></pre>
+
+            <h2>Uso básico</h2>
+            <h3>Crear una cuadrícula</h3>
+            <p>El argumento <code>dimension</code> utiliza el formato <code>"filasxcolumnas"</code>:</p>
+            <pre><code>from Franky import F_r_a_n_k_y
+
+
+franky = F_r_a_n_k_y(dimension="5x4")</code></pre>
+            <p>La cabecera y el pie son opcionales:</p>
+            <pre><code>franky = F_r_a_n_k_y(
+    dimension="5x4",
+    head_datapush="Resumen de ventas",
+    pie_datapush="Datos actualizados",
+)</code></pre>
+
+            <h3>Insertar datos</h3>
+            <p>Un solo valor:</p>
+            <pre><code>franky.push(data_push="Pendiente", celda_inicio="B:1")</code></pre>
+            <p>Una lista en horizontal:</p>
+            <pre><code>franky.push(
+    data_push=["Nombre", "Estado", "Total"],
+    celda_inicio="A:0",
+    eje="X",
+)</code></pre>
+            <p>Una lista en vertical:</p>
+            <pre><code>franky.push(
+    data_push=["Ana", "Luis", "Marta"],
+    celda_inicio="A:1",
+    eje="Y",
+)</code></pre>
+            <p>Una matriz conserva su distribución de filas y columnas:</p>
+            <pre><code>franky.push(
+    data_push=[
+        ["Ana", "Completado", 120],
+        ["Luis", "Pendiente", 75],
+    ],
+    celda_inicio="A:1",
+)</code></pre>
+            <p>Los datos deben caber dentro de la dimensión elegida. <code>push()</code> devuelve <code>True</code> cuando puede insertarlos y <code>None</code> o <code>False</code> cuando la operación no es válida.</p>
+
+            <h3>Consultar datos</h3>
+            <p>Por defecto, <code>getting()</code> devuelve objetos <code>Celda</code>. Usa <code>b_valor=True</code> cuando solo necesites sus valores.</p>
+            <pre><code># Valor de una celda.
+estado = franky.getting(celda="B:1", b_valor=True)
+
+# También puedes indicar fila y columna numéricas.
+estado = franky.getting(fila=1, columna=1, b_valor=True)
+
+# Una sola fila.
+fila = franky.getting(fila=1, fila_to=1, b_valor=True)
+
+# Varias columnas.
+columnas = franky.getting(columna=0, columna_to=2, b_valor=True)
+
+# Matriz completa de valores.
+matriz = franky.get_values()</code></pre>
+            <p>Los índices numéricos también empiezan en <code>0</code>: la columna <code>0</code> corresponde a <code>A</code>, la <code>1</code> a <code>B</code>, etc.</p>
+
+            <h3>Imprimir</h3>
+            <pre><code># Ancho automático para cada columna.
+franky.imprimir()
+
+# Dos espacios entre columnas.
+franky.imprimir(sp_between=2)
+
+# El mismo ancho para todas las columnas.
+franky.imprimir(ancho_columna=12, sp_between=1)
+
+# Un ancho distinto para cada columna.
+franky.imprimir(lista=[18, 12, 8], sp_between=1)</code></pre>
+            <p>Estilos incluidos:</p>
+            <pre><code>franky.style("default")
+franky.style("unicode")
+franky.style("doble")
+franky.style("vacio")
+franky.style("moderno")
+franky.style("elegante")
+franky.style("franky")</code></pre>
+            <p>Si una terminal no muestra correctamente los caracteres Unicode, utiliza <code>franky.style("default")</code>.</p>
+
+            <h3>Mostrar coordenadas</h3>
+            <p>El modo Excel añade las letras de las columnas y los números de las filas para facilitar la localización de cada celda:</p>
+            <pre><code>franky.set_excel(True)
+franky.imprimir()</code></pre>
+
+            <h3>Trabajar con rangos</h3>
+            <p>Un rango es una zona rectangular con nombre. Puede definirse con una dimensión o con su celda final:</p>
+            <pre><code>rango = franky.crear_rango(
+    nombre="ventas",
+    celda_inicio="A:1",
+    dimension="2x3",
+)
+
+print(rango.get_values())</code></pre>
+            <p>Después de modificar la cuadrícula, actualiza el rango con <code>pull()</code>:</p>
+            <pre><code>franky.push(data_push=150, celda_inicio="C:1")
+franky.pull("ventas")
+
+print(rango.get_values())</code></pre>
+            <p>También puedes buscarlo o eliminarlo de la colección:</p>
+            <pre><code>rango = franky.buscar_rango(nombre_rango="ventas")
+franky.delete_rango("ventas")</code></pre>
+
+            <h2>Archivos del repositorio</h2>
+            <h3>Clase reutilizable</h3>
+            <ul>
+                <li><code>Franky.py</code>: contiene <code>F_r_a_n_k_y</code> y las clases internas que necesita para gestionar celdas, rangos, datos e impresión. Es el único archivo del repositorio que necesitas copiar para usar Franky en otro proyecto.</li>
+            </ul>
+            <h3>Demostración y pruebas manuales</h3>
+            <ul>
+                <li><code>over_main_Franky.py</code>: inicia un menú interactivo para probar las funciones de Franky desde la terminal.</li>
+                <li><code>Sdata.py</code>: recoge y valida los datos introducidos en ese menú.</li>
+                <li><code>classIndeX/classXindeX.py</code>: implementa la navegación del menú interactivo.</li>
+                <li><code>classIndeX/__init__.py</code>: convierte <code>classIndeX</code> en un paquete de Python.</li>
+            </ul>
+            <p>Estos archivos ayudan a explorar y probar la clase, pero no son necesarios para importarla y usarla directamente.</p>
+            <p>Para abrir la demostración:</p>
+            <pre><code>python over_main_Franky.py</code></pre>
+
+            <h2>Autor</h2>
+            <p>David Quesada Heredia — <a href="mailto:davidquesadaheredia@gmail.com">davidquesadaheredia@gmail.com</a></p>
+        </article>
     </main>
 
     <noscript>Esta demostración necesita JavaScript para cargar Python en el navegador.</noscript>
